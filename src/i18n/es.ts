@@ -201,6 +201,7 @@ export const es: Record<MessageKey, string> = {
   'w.paymentOverdue': '{company}: faltan {amount} por pagar (fecha de pago {date})',
   'w.authGoalMet': '{name}: se cumplieron las {h} h de {service} de esta semana 🎉',
   'w.authOver': '{name}: la semana del {date} tiene {h} h de {service} sobre lo aprobado',
+  'w.supNoClient': 'Supervisión del {date} (“{title}”) sin cliente: ábrela en el calendario y elige el cliente para que cuente en sus horas aprobadas',
   'w.companyNoRates': '{company}: falta la tarifa por hora — no se pueden calcular las ganancias',
 
   // Settings
@@ -345,6 +346,7 @@ export const es: Record<MessageKey, string> = {
   'cal.autoHint': '⏱ Se agregará a Horas automáticamente: {h} h de {what}.',
   'hours.fromCalendar': 'Del calendario',
   'hours.fromCalendarHelp': 'Viene de un evento del calendario: si lo mueves o lo borras, se actualiza.',
+  'cal.supNoClient': ' ⚠️ Elige también el cliente: sin cliente no cuenta en sus horas aprobadas.',
   'cal.alsoSupervision': ' También cuenta en Supervisión (regla del 5%).',
   'cal.done': 'Hecho',
   'cal.undoDone': 'Deshacer hecho',

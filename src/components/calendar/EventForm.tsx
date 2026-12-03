@@ -152,7 +152,15 @@ export function EventForm({
         </div>
         {d.kind === 'supervision' && (
           <Field label={t('cal.supervisee')}>
-            <select value={d.supervisee_id ?? ''} onChange={(e) => setD({ ...d, supervisee_id: e.target.value || null })}>
+            <select
+              value={d.supervisee_id ?? ''}
+              onChange={(e) => {
+                const s = supervisees.find((x) => x.id === e.target.value)
+                // Supervising someone who works with only one client: that's the client.
+                const only = s && s.client_ids.length === 1 ? s.client_ids[0] : null
+                setD({ ...d, supervisee_id: s?.id ?? null, client_id: d.client_id ?? only })
+              }}
+            >
               <option value="">{t('cal.none')}</option>
               {supervisees
                 .filter((s) => s.active || s.id === d.supervisee_id)

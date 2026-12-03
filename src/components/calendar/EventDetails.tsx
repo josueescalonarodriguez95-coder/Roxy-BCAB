@@ -30,6 +30,7 @@ export function LogNotice({ e, hours, logged }: { e: Pick<CalendarEvent, 'kind' 
     <p className="pop-log ok">
       {t(logged ? 'cal.loggedAuto' : 'cal.autoHint', { h: num(hours), what })}
       {plan.supervision && t('cal.alsoSupervision')}
+      {plan.noClient && <span className="pop-log-extra">{t('cal.supNoClient')}</span>}
     </p>
   )
 }

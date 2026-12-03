@@ -1,7 +1,8 @@
-import type { Client, Company, HourEntry, Payment, Profile, Supervisee, SuperviseeMonth, SupervisionSession } from '../data/types'
+import type { CalendarEvent, Client, Company, HourEntry, Payment, Profile, Supervisee, SuperviseeMonth, SupervisionSession } from '../data/types'
 import { addDays, daysBetween, rangeFor, today } from './dates'
 import { paymentRemaining } from './earnings'
 import { authorizationUsage, overApprovedWeeks } from './authorization'
+import { logPlan } from './eventLog'
 import { monthKey, monthReport, nextSession, shiftMonth } from './supervision'
 
 /** 'done' is good news: an authorization goal was reached. */
@@ -22,13 +23,14 @@ export interface Warning {
     | 'companyNoRates'
     | 'authGoalMet'
     | 'authOver'
+    | 'supNoClient'
     | 'supContractMissing'
     | 'supHoursMissing'
     | 'supNotMet'
     | 'supNoUpcoming'
   params?: Record<string, string | number>
   /** Tab to open when the warning is clicked. */
-  tab: 'hours' | 'settings' | 'clients' | 'earnings' | 'companies' | 'supervision'
+  tab: 'hours' | 'settings' | 'clients' | 'earnings' | 'companies' | 'supervision' | 'calendar'
 }
 
 /** Days before an authorization ends when the reassessment reminder starts. */
@@ -45,6 +47,7 @@ export function computeWarnings(input: {
   supervisees: Supervisee[]
   sessions: SupervisionSession[]
   months: SuperviseeMonth[]
+  events: CalendarEvent[]
   clientName: (c: Client) => string
   companyName: (id: string) => string
 }): Warning[] {
@@ -118,6 +121,14 @@ export function computeWarnings(input: {
         tab: 'clients',
       })
     }
+  }
+
+  // Recent or upcoming supervisions with no client don't count toward any client's approved hours.
+  const fromDay = addDays(now, -14)
+  for (const e of input.events) {
+    if (e.kind !== 'supervision' || !e.start_time || e.date < fromDay) continue
+    if (!logPlan(e, { clients, companies, supervisees: input.supervisees }).noClient) continue
+    out.push({ id: `sup-noclient-${e.id}`, level: 'attention', key: 'supNoClient', params: { date: e.date, title: e.title }, tab: 'calendar' })
   }
 
   for (const co of companies.filter((c) => c.active && c.clinical_rate <= 0)) {

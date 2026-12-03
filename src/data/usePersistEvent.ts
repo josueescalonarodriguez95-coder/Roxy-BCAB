@@ -27,7 +27,7 @@ export function usePersistEvent() {
           id: existing?.id,
           date: e.date,
           company_id: plan.companyId,
-          client_id: e.client_id,
+          client_id: plan.clientId,
           kind: plan.hourKind,
           hours,
           note: e.title,
@@ -47,7 +47,7 @@ export function usePersistEvent() {
           hours,
           // Keep "group" if it was changed by hand in Supervision.
           format: existing?.format ?? 'individual',
-          with_client: !!e.client_id,
+          with_client: !!plan.clientId,
           note: e.title,
         })
         supervision_session_id = s.id
@@ -57,7 +57,7 @@ export function usePersistEvent() {
       }
 
       // Remember the company that was used, so the event shows it too.
-      return save('events', { ...e, company_id: e.company_id ?? plan.companyId, hour_entry_id, supervision_session_id })
+      return save('events', { ...e, company_id: e.company_id ?? plan.companyId, client_id: e.client_id ?? plan.clientId, hour_entry_id, supervision_session_id })
     },
     [clients, companies, supervisees, hour_entries, supervision_sessions, save, remove],
   )
@@ -80,10 +80,18 @@ export function useEventBackfill() {
       const plan = logPlan(e, { clients, companies, supervisees })
       const needsHours = plan.hourKind && plan.companyId && !e.hour_entry_id
       const needsSupervision = plan.supervision && e.supervisee_id && !e.supervision_session_id
-      // Entries saved as "clinical" by older versions get their real type (session, assessment…).
+      // A linked entry that no longer matches its event (older versions saved "clinical", or
+      // a supervision without its client) is brought back in step.
       const linked = hour_entries.find((h) => h.id === e.hour_entry_id)
-      const needsKind = linked && plan.hourKind && linked.kind !== plan.hourKind
-      if (!needsHours && !needsSupervision && !needsKind) continue
+      const stale =
+        !!linked &&
+        !!plan.hourKind &&
+        (linked.kind !== plan.hourKind ||
+          linked.client_id !== plan.clientId ||
+          linked.date !== e.date ||
+          linked.hours !== durationHours(e) ||
+          (!!plan.companyId && linked.company_id !== plan.companyId))
+      if (!needsHours && !needsSupervision && !stale) continue
       inFlight.current.add(e.id)
       void persist(e).catch(() => {
         // Leave it in inFlight: retrying in a loop would hammer the database. It is retried on

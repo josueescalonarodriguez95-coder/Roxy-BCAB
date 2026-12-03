@@ -199,6 +199,7 @@ export const en = {
   'w.paymentOverdue': '{company}: {amount} still unpaid (pay date {date})',
   'w.authGoalMet': '{name}: this week’s {h} h of {service} are done 🎉',
   'w.authOver': '{name}: the week of {date} has {h} h of {service} over the approval',
+  'w.supNoClient': 'Supervision on {date} (“{title}”) has no client: open it in the calendar and pick the client so it counts toward their approved hours',
   'w.companyNoRates': '{company}: hourly rate missing — earnings cannot be calculated',
 
   // Settings
@@ -343,6 +344,7 @@ export const en = {
   'cal.autoHint': '⏱ Will be added to Hours automatically: {h} h of {what}.',
   'hours.fromCalendar': 'From calendar',
   'hours.fromCalendarHelp': 'Comes from a calendar event: moving or deleting that event updates it.',
+  'cal.supNoClient': ' ⚠️ Also pick the client: without one it doesn’t count toward their approved hours.',
   'cal.alsoSupervision': ' It also counts in Supervision (5% rule).',
   'cal.done': 'Done',
   'cal.undoDone': 'Undo done',
