@@ -93,7 +93,8 @@ export function useEventBackfill() {
           (!!plan.companyId && linked.company_id !== plan.companyId))
       if (!needsHours && !needsSupervision && !stale) continue
       inFlight.current.add(e.id)
-      void persist(e).catch(() => {
+      // Once done it may run again later, e.g. when an RBT gets assigned to the client.
+      void persist(e).then(() => inFlight.current.delete(e.id)).catch(() => {
         // Leave it in inFlight: retrying in a loop would hammer the database. It is retried on
         // the next app load.
       })

@@ -67,10 +67,19 @@ export function weekOf(asOf: ISODate): { start: ISODate; end: ISODate } {
 /** This week's progress for each service the client has approved hours for. */
 export function authorizationUsage(client: Client, hours: HourEntry[], asOf: ISODate): ServiceUsage[] {
   const { start, end } = weekOf(asOf)
-  return approvedOf(client).map(({ kind, hours: total }) => {
+  const approved = client.approved_hours ?? {}
+  return SERVICE_KINDS.flatMap((kind) => {
+    const total = approved[kind] ?? 0
     const used = sum(client, hours, kind, start, asOf)
     const scheduled = asOf < end ? sum(client, hours, kind, addDays(asOf, 1), end) : 0
-    return {
+    // Services with nothing approved still show up when they have hours this week, so a logged
+    // supervision is never invisible just because its approval wasn't filled in.
+    if (total <= 0) {
+      return used + scheduled > 0
+        ? [{ kind, approved: 0, used, scheduled, remaining: 0, pct: 0, met: false, over: 0 }]
+        : []
+    }
+    return [{
       kind,
       approved: total,
       used,
@@ -79,7 +88,7 @@ export function authorizationUsage(client: Client, hours: HourEntry[], asOf: ISO
       pct: Math.min(100, Math.round((used / total) * 100)),
       met: used >= total,
       over: Math.max(0, round2(used + scheduled - total)),
-    }
+    }]
   })
 }
 

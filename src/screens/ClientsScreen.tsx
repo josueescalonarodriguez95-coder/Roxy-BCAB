@@ -12,7 +12,7 @@ type Draft = Omit<Client, 'id'> & { id?: string }
 
 export function ClientsScreen() {
   const { t, num, fmt } = useI18n()
-  const { clients, companies, hour_entries, save, remove, clientName, companyName } = useData()
+  const { clients, companies, hour_entries, supervisees, save, remove, clientName, companyName } = useData()
   const [draft, setDraft] = useState<Draft | null>(null)
   const month = rangeFor('month', today())
   const week = weekOf(today())
@@ -52,11 +52,22 @@ export function ClientsScreen() {
               .reduce((s, h) => s + h.hours, 0)
             const left = c.auth_end ? daysBetween(today(), c.auth_end) : null
             const usage = authorizationUsage(c, hour_entries, today())
+            const rbts = supervisees.filter((s) => s.client_ids.includes(c.id))
             return (
               <button key={c.id} className="card person-card" style={{ borderTopColor: color }} onClick={() => setDraft(c)}>
                 <strong className="card-title">{clientName(c)}</strong>
                 <span className="muted">{companyName(c.company_id)}</span>
                 <span className="muted small">{t('clients.hoursMonth', { h: num(hours) })}</span>
+                <span className="small client-rbts">
+                  {rbts.length ? (
+                    <>
+                      <span className="muted">{t('clients.rbts')}: </span>
+                      {rbts.map((s) => s.name).join(', ')}
+                    </>
+                  ) : (
+                    <span className="muted">{t('clients.noRbt')}</span>
+                  )}
+                </span>
                 <span className="row-gap">
                   {!c.active ? (
                     <Badge tone="muted">{t('common.inactive')}</Badge>
@@ -78,14 +89,18 @@ export function ClientsScreen() {
                         <span className="row-between">
                           <span className="auth-name">{t(`hours.${u.kind}`)}</span>
                           <span className="auth-nums">
-                            {num(u.used)} / {num(u.approved)} h {t('clients.perWeek')}
+                            {u.approved > 0 ? `${num(u.used)} / ${num(u.approved)} h ${t('clients.perWeek')}` : `${num(u.used + u.scheduled)} h`}
                           </span>
                         </span>
-                        <span className="meter" aria-hidden="true">
-                          <span style={{ width: `${u.pct}%` }} />
-                        </span>
+                        {u.approved > 0 && (
+                          <span className="meter" aria-hidden="true">
+                            <span style={{ width: `${u.pct}%` }} />
+                          </span>
+                        )}
                         <span className="auth-status small">
-                          {u.met ? (
+                          {u.approved <= 0 ? (
+                            <span className="muted">{t('clients.noApproved')}</span>
+                          ) : u.met ? (
                             <Badge tone="ok">✓ {t('clients.goalMet')}</Badge>
                           ) : (
                             <span className="muted">
@@ -109,8 +124,17 @@ export function ClientsScreen() {
         <ClientForm
           draft={draft}
           onClose={() => setDraft(null)}
-          onSave={async (d) => {
-            await save('clients', d)
+          onSave={async (d, rbtIds) => {
+            const saved = await save('clients', d)
+            // Keep each RBT's assigned clients in step with what was picked here.
+            await Promise.all(
+              supervisees.map((s) => {
+                const has = s.client_ids.includes(saved.id)
+                const want = rbtIds.includes(s.id)
+                if (has === want) return null
+                return save('supervisees', { ...s, client_ids: want ? [...s.client_ids, saved.id] : s.client_ids.filter((id) => id !== saved.id) })
+              }),
+            )
             setDraft(null)
           }}
           onDelete={
@@ -136,11 +160,12 @@ function ClientForm({
 }: {
   draft: Draft
   onClose: () => void
-  onSave: (d: Draft) => Promise<void>
+  onSave: (d: Draft, rbtIds: string[]) => Promise<void>
   onDelete?: () => Promise<void>
 }) {
   const { t } = useI18n()
-  const { companies } = useData()
+  const { companies, supervisees, profile } = useData()
+  const [rbtIds, setRbtIds] = useState(() => supervisees.filter((s) => draft.id && s.client_ids.includes(draft.id)).map((s) => s.id))
   const [d, setD] = useState(draft)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -164,7 +189,7 @@ function ClientForm({
           // database that hasn't been updated with the approved_hours column yet.
           if (!Object.keys(hours).length && !Object.keys(draft.approved_hours ?? {}).length) delete out.approved_hours
           try {
-            await onSave(out)
+            await onSave(out, rbtIds)
           } catch (err) {
             setError(err instanceof SchemaOutdatedError ? t('app.schemaOutdated') : err instanceof Error ? err.message : String(err))
           } finally {
@@ -197,6 +222,28 @@ function ClientForm({
             <input type="date" value={d.auth_end ?? ''} onChange={(e) => setD({ ...d, auth_end: e.target.value || null })} />
           </Field>
         </div>
+        {profile.credential !== 'RBT' && supervisees.some((s) => s.active || rbtIds.includes(s.id)) && (
+          <Field label={t('clients.rbtsField')} hint={t('clients.rbtsHint')}>
+            <div className="chips">
+              {supervisees
+                .filter((s) => s.active || rbtIds.includes(s.id))
+                .map((s) => {
+                  const on = rbtIds.includes(s.id)
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className={`chip ${on ? 'on' : ''}`}
+                      aria-pressed={on}
+                      onClick={() => setRbtIds(on ? rbtIds.filter((x) => x !== s.id) : [...rbtIds, s.id])}
+                    >
+                      {s.name}
+                    </button>
+                  )
+                })}
+            </div>
+          </Field>
+        )}
         <fieldset className="approved-box">
           <legend>{t('clients.approvedTitle')}</legend>
           <p className="field-hint">{t('clients.approvedHint')}</p>
