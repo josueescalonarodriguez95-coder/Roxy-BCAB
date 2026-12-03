@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AgendaView } from '../components/calendar/AgendaView'
 import { EventDetails, type DeleteScope } from '../components/calendar/EventDetails'
 import { usePersistEvent } from '../data/usePersistEvent'
+import { useNow } from '../lib/useNow'
 import { EventForm, type EventDraft } from '../components/calendar/EventForm'
 import { MiniMonth } from '../components/calendar/MiniMonth'
 import { MonthView } from '../components/calendar/MonthView'
@@ -11,7 +12,7 @@ import { Segmented } from '../components/ui'
 import { useData } from '../data/DataContext'
 import { EVENT_KINDS, type CalendarEvent, type EventKind, type ISODate } from '../data/types'
 import { useI18n } from '../i18n'
-import { fromMin, KIND_COLORS, shiftDate, toMin, weekDays, type CalView } from '../lib/calendar'
+import { eventEnded, fromMin, KIND_COLORS, shiftDate, toMin, weekDays, type CalView } from '../lib/calendar'
 import { addDays, today } from '../lib/dates'
 
 type Overlay = 'supervision' | 'auth' | 'pay'
@@ -65,8 +66,9 @@ const BLANK: Omit<CalendarEvent, 'id' | 'date' | 'start_time' | 'end_time'> = {
 export function CalendarScreen() {
   const { t, fmt } = useI18n()
   const data = useData()
-  const { events, clients, payments, supervisees, supervision_sessions, hour_entries, save, remove, clientName, companyName } = data
+  const { events, clients, payments, supervisees, supervision_sessions, hour_entries, remove, clientName, companyName } = data
   const [prefs, setPrefs] = useState(loadPrefs)
+  const now = useNow()
   const [date, setDate] = useState(today)
   const [open, setOpen] = useState<{ id: string; anchor: DOMRect } | null>(null)
   const [draft, setDraft] = useState<EventDraft | null>(null)
@@ -85,7 +87,8 @@ export function CalendarScreen() {
   // Everything the calendar draws: the user's events plus read-only markers from other tabs.
   const display = useMemo<DisplayEvent[]>(() => {
     const base = { ...BLANK, start_time: null, end_time: null }
-    const out: DisplayEvent[] = events.filter((e) => !prefs.hiddenKinds.includes(e.kind))
+    // An event shows as done once its end time has passed.
+    const out: DisplayEvent[] = events.filter((e) => !prefs.hiddenKinds.includes(e.kind)).map((e) => ({ ...e, done: eventEnded(e, now) }))
     if (prefs.overlays.includes('supervision')) {
       const linked = new Set(events.map((e) => e.supervision_session_id).filter(Boolean))
       for (const s of supervision_sessions) {
@@ -105,7 +108,7 @@ export function CalendarScreen() {
       }
     }
     return out
-  }, [events, prefs, supervision_sessions, supervisees, clients, payments, t, clientName, companyName])
+  }, [events, now, prefs, supervision_sessions, supervisees, clients, payments, t, clientName, companyName])
 
   const busy = useMemo(() => new Set(display.map((e) => e.date)), [display])
   const openEvent = open ? display.find((e) => e.id === open.id) : undefined
@@ -143,9 +146,6 @@ export function CalendarScreen() {
       updatePrefs({ view: 'day' })
     },
   }
-
-  // Hours are logged when the event is saved; "done" is just a check mark.
-  const toggleDone = (e: CalendarEvent) => save('events', { ...e, done: !e.done })
 
   const deleteEvent = async (e: CalendarEvent, scope: DeleteScope) => {
     const targets =
@@ -295,7 +295,6 @@ export function CalendarScreen() {
             setOpen(null)
           }}
           onDelete={(scope) => void deleteEvent(openEvent, scope)}
-          onToggleDone={() => void toggleDone(openEvent)}
         />
       )}
       {draft && <EventForm draft={draft} onClose={() => setDraft(null)} onSave={saveDraft} />}

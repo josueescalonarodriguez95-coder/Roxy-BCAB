@@ -160,3 +160,14 @@ export function nowMinutes(): number {
   const n = new Date()
   return n.getHours() * 60 + n.getMinutes()
 }
+
+/**
+ * An event is done once its end time has passed (all-day events at the end of their day).
+ * Nobody marks events by hand: when the session is over it counts as worked.
+ */
+export function eventEnded(e: Pick<CalendarEvent, 'date' | 'end_time'>, now: Date = new Date()): boolean {
+  const nowDate = toISO(now)
+  if (e.date !== nowDate) return e.date < nowDate
+  if (!e.end_time) return false
+  return toMin(e.end_time) <= now.getHours() * 60 + now.getMinutes()
+}

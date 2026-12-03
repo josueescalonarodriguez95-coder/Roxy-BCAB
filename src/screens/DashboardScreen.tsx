@@ -7,7 +7,7 @@ import { useI18n } from '../i18n'
 import { inRange, rangeFor, today } from '../lib/dates'
 import { earningsByCompany, sumEarnings, sumPayments } from '../lib/earnings'
 import { useGo } from '../nav'
-import { KIND_COLORS, sortEvents } from '../lib/calendar'
+import { eventEnded, KIND_COLORS, sortEvents } from '../lib/calendar'
 import { addDays } from '../lib/dates'
 import { HourForm } from './HoursScreen'
 
@@ -28,7 +28,7 @@ export function DashboardScreen() {
   const openTodos = todos.filter((td) => !td.done)
   const name = profile.display_name.trim().split(' ')[0]
   const upcoming = events
-    .filter((e) => e.date >= today() && e.date <= addDays(today(), 7) && !e.done)
+    .filter((e) => e.date >= today() && e.date <= addDays(today(), 7) && !eventEnded(e))
     .sort(sortEvents)
     .slice(0, 6)
 

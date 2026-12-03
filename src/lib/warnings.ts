@@ -1,7 +1,7 @@
 import type { CalendarEvent, Client, Company, HourEntry, Payment, Profile, Supervisee, SuperviseeMonth, SupervisionSession } from '../data/types'
 import { addDays, daysBetween, rangeFor, today } from './dates'
 import { paymentRemaining } from './earnings'
-import { authorizationUsage, overApprovedWeeks } from './authorization'
+import { authorizationUsage, makeIsDone, overApprovedWeeks } from './authorization'
 import { logPlan } from './eventLog'
 import { monthKey, monthReport, nextSession, shiftMonth } from './supervision'
 
@@ -107,7 +107,7 @@ export function computeWarnings(input: {
   for (const c of clients.filter((x) => x.active)) {
     const running = (!c.auth_start || c.auth_start <= now) && (!c.auth_end || now <= c.auth_end)
     if (running) {
-      for (const u of authorizationUsage(c, hours, now)) {
+      for (const u of authorizationUsage(c, hours, now, makeIsDone(input.events))) {
         if (u.met && u.over === 0)
           out.push({ id: `auth-met-${c.id}-${u.kind}`, level: 'done', key: 'authGoalMet', params: { name: clientName(c), service: u.kind, h: u.approved }, tab: 'clients' })
       }

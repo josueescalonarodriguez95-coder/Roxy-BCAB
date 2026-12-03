@@ -43,7 +43,6 @@ export function EventDetails({
   onEdit,
   onDuplicate,
   onDelete,
-  onToggleDone,
 }: {
   event: DisplayEvent
   anchor: DOMRect
@@ -51,7 +50,6 @@ export function EventDetails({
   onEdit: () => void
   onDuplicate: () => void
   onDelete: (scope: DeleteScope) => void
-  onToggleDone: () => void
 }) {
   const { t, fmt, time } = useI18n()
   const { clients, companies, supervisees, clientName } = useData()
@@ -157,9 +155,6 @@ export function EventDetails({
         ) : (
           <>
             <LogNotice e={e} hours={hours} logged={logged} />
-            <button className={`btn block ${e.done ? '' : 'primary'}`} onClick={onToggleDone}>
-              {e.done ? `↺ ${t('cal.undoDone')}` : `✓ ${t('cal.markDoneSimple')}`}
-            </button>
           </>
         )}
       </div>

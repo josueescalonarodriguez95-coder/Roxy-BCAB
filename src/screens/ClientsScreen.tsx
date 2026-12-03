@@ -3,7 +3,8 @@ import { Badge, Empty, Field, Modal, PageHeader, num as parseNum } from '../comp
 import { useData } from '../data/DataContext'
 import { SERVICE_KINDS, type Client, type ServiceKind } from '../data/types'
 import { SchemaOutdatedError } from '../data/store'
-import { authorizationUsage, weekOf } from '../lib/authorization'
+import { authorizationUsage, makeIsDone, weekOf } from '../lib/authorization'
+import { useNow } from '../lib/useNow'
 import { useI18n } from '../i18n'
 import { daysBetween, rangeFor, today } from '../lib/dates'
 import { AUTH_WARNING_DAYS } from '../lib/warnings'
@@ -12,7 +13,10 @@ type Draft = Omit<Client, 'id'> & { id?: string }
 
 export function ClientsScreen() {
   const { t, num, fmt } = useI18n()
-  const { clients, companies, hour_entries, supervisees, save, remove, clientName, companyName } = useData()
+  const { clients, companies, hour_entries, supervisees, events, save, remove, clientName, companyName } = useData()
+  // Re-checks every minute, so a session counts as soon as its end time passes.
+  const now = useNow()
+  const isDone = makeIsDone(events, now)
   const [draft, setDraft] = useState<Draft | null>(null)
   const month = rangeFor('month', today())
   const week = weekOf(today())
@@ -51,7 +55,7 @@ export function ClientsScreen() {
               .filter((h) => h.client_id === c.id && h.date >= month.start && h.date <= month.end)
               .reduce((s, h) => s + h.hours, 0)
             const left = c.auth_end ? daysBetween(today(), c.auth_end) : null
-            const usage = authorizationUsage(c, hour_entries, today())
+            const usage = authorizationUsage(c, hour_entries, today(), isDone)
             const rbts = supervisees.filter((s) => s.client_ids.includes(c.id))
             return (
               <button key={c.id} className="card person-card" style={{ borderTopColor: color }} onClick={() => setDraft(c)}>

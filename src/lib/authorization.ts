@@ -1,5 +1,5 @@
-import { SERVICE_KINDS, type Client, type HourEntry, type HourKind, type ISODate, type ServiceKind } from '../data/types'
-import { startOfWeek } from './calendar'
+import { SERVICE_KINDS, type CalendarEvent, type Client, type HourEntry, type HourKind, type ISODate, type ServiceKind } from '../data/types'
+import { eventEnded, startOfWeek } from './calendar'
 import { addDays } from './dates'
 
 /**
@@ -12,9 +12,9 @@ export interface ServiceUsage {
   kind: ServiceKind
   /** Approved hours per week. */
   approved: number
-  /** Hours already done this week (dates up to today). */
+  /** Hours already done this week (calendar events whose end time has passed). */
   used: number
-  /** Hours on the calendar for the rest of this week. */
+  /** Hours on the calendar later this week, not done yet. */
   scheduled: number
   remaining: number
   /** 0–100 of the week's approved hours already done. */
@@ -50,12 +50,25 @@ function approvedOf(client: Client) {
 }
 
 /** Hours of one service for the client in [start, end], only inside the authorization dates. */
-function sum(client: Client, hours: HourEntry[], kind: ServiceKind, start: ISODate, end: ISODate): number {
+function sum(client: Client, hours: HourEntry[], kind: ServiceKind, start: ISODate, end: ISODate, keep: (h: HourEntry) => boolean = () => true): number {
   return round2(
     hours
-      .filter((h) => h.client_id === client.id && serviceOf(h.kind) === kind && h.date >= start && h.date <= end && inAuth(client, h.date))
+      .filter((h) => h.client_id === client.id && serviceOf(h.kind) === kind && h.date >= start && h.date <= end && inAuth(client, h.date) && keep(h))
       .reduce((s, h) => s + h.hours, 0),
   )
+}
+
+/**
+ * Tells whether an hour entry is already worked: one from the calendar once its event's end time
+ * has passed; one added by hand once its day has come.
+ */
+export function makeIsDone(events: CalendarEvent[], now: Date = new Date()): (h: HourEntry) => boolean {
+  const byEntry = new Map(events.filter((e) => e.hour_entry_id).map((e) => [e.hour_entry_id!, e]))
+  const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  return (h) => {
+    const ev = byEntry.get(h.id)
+    return ev ? eventEnded(ev, now) : h.date <= todayISO
+  }
 }
 
 /** The week (Sunday–Saturday) that contains `asOf`. */
@@ -65,13 +78,13 @@ export function weekOf(asOf: ISODate): { start: ISODate; end: ISODate } {
 }
 
 /** This week's progress for each service the client has approved hours for. */
-export function authorizationUsage(client: Client, hours: HourEntry[], asOf: ISODate): ServiceUsage[] {
+export function authorizationUsage(client: Client, hours: HourEntry[], asOf: ISODate, isDone: (h: HourEntry) => boolean): ServiceUsage[] {
   const { start, end } = weekOf(asOf)
   const approved = client.approved_hours ?? {}
   return SERVICE_KINDS.flatMap((kind) => {
     const total = approved[kind] ?? 0
-    const used = sum(client, hours, kind, start, asOf)
-    const scheduled = asOf < end ? sum(client, hours, kind, addDays(asOf, 1), end) : 0
+    const used = sum(client, hours, kind, start, end, isDone)
+    const scheduled = sum(client, hours, kind, start, end, (h) => !isDone(h))
     // Services with nothing approved still show up when they have hours this week, so a logged
     // supervision is never invisible just because its approval wasn't filled in.
     if (total <= 0) {
