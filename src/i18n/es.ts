@@ -105,6 +105,12 @@ export const es: Record<MessageKey, string> = {
   'clients.authEnded': 'Autorización vencida',
   'clients.authNone': 'Sin fechas de autorización',
   'clients.hoursMonth': '{h} h este mes',
+  'clients.approvedTitle': 'Horas aprobadas por servicio',
+  'clients.approvedHint': 'Lo que aprobó el seguro para el periodo de la autorización (entre las fechas de arriba). Deja en blanco lo que no aplique.',
+  'clients.goalMet': 'Meta cumplida',
+  'clients.hoursLeft': 'faltan {h} h',
+  'clients.scheduled': '{h} h agendadas',
+  'clients.overApproved': '+{h} h sobre lo aprobado',
   'clients.needCompany': 'Primero agrega una empresa.',
 
   // Hours
@@ -182,6 +188,7 @@ export const es: Record<MessageKey, string> = {
   'warnings.subtitle': 'Cosas que la app detectó y que pueden necesitar tu atención.',
   'level.urgent': 'Urgente',
   'level.attention': 'Atención',
+  'level.done': 'Meta cumplida',
   'level.notice': 'Aviso',
   'w.noHoursThisMonth': 'No hay horas registradas este mes',
   'w.certDateMissing': 'Falta la fecha de certificación BCBA — no se puede calcular si es tu primer año',
@@ -190,6 +197,8 @@ export const es: Record<MessageKey, string> = {
   'w.authExpiring': '{name}: la autorización vence en {days} días — empieza la reevaluación pronto',
   'w.authMissing': '{name}: faltan las fechas de autorización',
   'w.paymentOverdue': '{company}: faltan {amount} por pagar (fecha de pago {date})',
+  'w.authGoalMet': '{name}: se cumplieron las {h} h aprobadas de {service} 🎉',
+  'w.authOver': '{name}: {service} tiene {h} h más de las aprobadas (entre hechas y agendadas)',
   'w.companyNoRates': '{company}: falta la tarifa por hora — no se pueden calcular las ganancias',
 
   // Settings

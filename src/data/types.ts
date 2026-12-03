@@ -39,6 +39,8 @@ export interface Client {
   company_id: string | null
   auth_start: ISODate | null
   auth_end: ISODate | null
+  /** Hours approved per service for the authorization period (missing = not tracked). */
+  approved_hours?: Partial<Record<ServiceKind, number>>
   active: boolean
   notes: string
 }

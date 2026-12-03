@@ -103,6 +103,12 @@ export const en = {
   'clients.authEnded': 'Auth ended',
   'clients.authNone': 'No authorization dates',
   'clients.hoursMonth': '{h} h this month',
+  'clients.approvedTitle': 'Approved hours per service',
+  'clients.approvedHint': 'What insurance approved for the authorization period (between the dates above). Leave blank what doesn’t apply.',
+  'clients.goalMet': 'Goal met',
+  'clients.hoursLeft': '{h} h left',
+  'clients.scheduled': '{h} h scheduled',
+  'clients.overApproved': '+{h} h over approved',
   'clients.needCompany': 'Add a company first.',
 
   // Hours
@@ -180,6 +186,7 @@ export const en = {
   'warnings.subtitle': 'Things the app noticed that may need your attention.',
   'level.urgent': 'Urgent',
   'level.attention': 'Attention',
+  'level.done': 'Goal met',
   'level.notice': 'Notice',
   'w.noHoursThisMonth': 'No hours entered this month',
   'w.certDateMissing': 'BCBA certification date missing — first-year status cannot be calculated',
@@ -188,6 +195,8 @@ export const en = {
   'w.authExpiring': '{name}: authorization ends in {days} days — start the reassessment soon',
   'w.authMissing': '{name}: authorization dates missing',
   'w.paymentOverdue': '{company}: {amount} still unpaid (pay date {date})',
+  'w.authGoalMet': '{name}: all {h} approved hours of {service} are done 🎉',
+  'w.authOver': '{name}: {service} has {h} h more than approved (done + scheduled)',
   'w.companyNoRates': '{company}: hourly rate missing — earnings cannot be calculated',
 
   // Settings

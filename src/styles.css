@@ -180,6 +180,16 @@ button { -webkit-tap-highlight-color: transparent; }
 .card-title { font-size: 16px; }
 .callout { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; background: linear-gradient(120deg, color-mix(in srgb, var(--lilac) 55%, transparent), color-mix(in srgb, var(--pink) 45%, transparent)); }
 .callout p { margin: 0; font-weight: 550; }
+.auth-usage { display: flex; flex-direction: column; gap: 9px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.auth-row { display: flex; flex-direction: column; gap: 4px; }
+.auth-name { font-weight: 650; font-size: 13px; }
+.auth-nums { font-size: 13px; font-variant-numeric: tabular-nums; }
+.auth-row .meter span { background: linear-gradient(90deg, #a78bfa, #f0a6ca); }
+.auth-row.met .meter span { background: linear-gradient(90deg, #6fd3a3, #3fb985); }
+.auth-status { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.approved-box { border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px 14px; margin: 0; }
+.approved-box legend { font-size: 13px; font-weight: 650; color: var(--text-2); padding: 0 6px; }
+.approved-box .field-hint { margin: 0 0 8px; }
 .kv { display: flex; justify-content: space-between; gap: 8px; }
 .empty { padding: 36px; text-align: center; border-radius: var(--radius); border-style: dashed; }
 

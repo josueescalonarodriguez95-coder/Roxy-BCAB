@@ -1,9 +1,11 @@
 import type { Client, Company, HourEntry, Payment, Profile, Supervisee, SuperviseeMonth, SupervisionSession } from '../data/types'
 import { addDays, daysBetween, rangeFor, today } from './dates'
 import { paymentRemaining } from './earnings'
+import { authorizationUsage } from './authorization'
 import { monthKey, monthReport, nextSession, shiftMonth } from './supervision'
 
-export type Level = 'urgent' | 'attention' | 'notice'
+/** 'done' is good news: an authorization goal was reached. */
+export type Level = 'urgent' | 'attention' | 'notice' | 'done'
 
 /** A warning is data (key + params); the screen translates it, so it works in both languages. */
 export interface Warning {
@@ -18,6 +20,8 @@ export interface Warning {
     | 'authMissing'
     | 'paymentOverdue'
     | 'companyNoRates'
+    | 'authGoalMet'
+    | 'authOver'
     | 'supContractMissing'
     | 'supHoursMissing'
     | 'supNotMet'
@@ -30,7 +34,7 @@ export interface Warning {
 /** Days before an authorization ends when the reassessment reminder starts. */
 export const AUTH_WARNING_DAYS = 30
 
-const LEVEL_ORDER: Record<Level, number> = { urgent: 0, attention: 1, notice: 2 }
+const LEVEL_ORDER: Record<Level, number> = { urgent: 0, attention: 1, done: 2, notice: 3 }
 
 export function computeWarnings(input: {
   profile: Profile
@@ -92,6 +96,15 @@ export function computeWarnings(input: {
         params: { company: companyName(p.company_id), date: p.pay_date, amount: paymentRemaining(p) },
         tab: 'earnings',
       })
+    }
+  }
+
+  // Approved hours per service: celebrate a goal reached, warn when more is planned than approved.
+  for (const c of clients.filter((x) => x.active)) {
+    for (const u of authorizationUsage(c, hours, now)) {
+      const params = { name: clientName(c), service: u.kind, h: u.met ? u.approved : u.over }
+      if (u.over > 0) out.push({ id: `auth-over-${c.id}-${u.kind}`, level: 'attention', key: 'authOver', params, tab: 'clients' })
+      else if (u.met) out.push({ id: `auth-met-${c.id}-${u.kind}`, level: 'done', key: 'authGoalMet', params, tab: 'clients' })
     }
   }
 

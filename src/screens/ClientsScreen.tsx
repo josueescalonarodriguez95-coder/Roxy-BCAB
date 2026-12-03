@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { Badge, Empty, Field, Modal, PageHeader } from '../components/ui'
+import { Badge, Empty, Field, Modal, PageHeader, num as parseNum } from '../components/ui'
 import { useData } from '../data/DataContext'
-import type { Client } from '../data/types'
+import { SERVICE_KINDS, type Client, type ServiceKind } from '../data/types'
+import { SchemaOutdatedError } from '../data/store'
+import { authorizationUsage } from '../lib/authorization'
 import { useI18n } from '../i18n'
 import { daysBetween, rangeFor, today } from '../lib/dates'
 import { AUTH_WARNING_DAYS } from '../lib/warnings'
@@ -48,6 +50,7 @@ export function ClientsScreen() {
               .filter((h) => h.client_id === c.id && h.date >= month.start && h.date <= month.end)
               .reduce((s, h) => s + h.hours, 0)
             const left = c.auth_end ? daysBetween(today(), c.auth_end) : null
+            const usage = authorizationUsage(c, hour_entries, today())
             return (
               <button key={c.id} className="card person-card" style={{ borderTopColor: color }} onClick={() => setDraft(c)}>
                 <strong className="card-title">{clientName(c)}</strong>
@@ -64,6 +67,34 @@ export function ClientsScreen() {
                     <Badge tone={left <= AUTH_WARNING_DAYS ? 'attention' : 'ok'}>{t('clients.authLeft', { days: left })}</Badge>
                   )}
                 </span>
+                {usage.length > 0 && (
+                  <span className="auth-usage">
+                    {usage.map((u) => (
+                      <span key={u.kind} className={`auth-row ${u.met ? 'met' : ''}`}>
+                        <span className="row-between">
+                          <span className="auth-name">{t(`hours.${u.kind}`)}</span>
+                          <span className="auth-nums">
+                            {num(u.used)} / {num(u.approved)} h
+                          </span>
+                        </span>
+                        <span className="meter" aria-hidden="true">
+                          <span style={{ width: `${u.pct}%` }} />
+                        </span>
+                        <span className="auth-status small">
+                          {u.met ? (
+                            <Badge tone="ok">✓ {t('clients.goalMet')}</Badge>
+                          ) : (
+                            <span className="muted">
+                              {t('clients.hoursLeft', { h: num(u.remaining) })}
+                              {u.scheduled > 0 && ` · ${t('clients.scheduled', { h: num(u.scheduled) })}`}
+                            </span>
+                          )}
+                          {u.over > 0 && <Badge tone="attention">{t('clients.overApproved', { h: num(u.over) })}</Badge>}
+                        </span>
+                      </span>
+                    ))}
+                  </span>
+                )}
               </button>
             )
           })}
@@ -108,6 +139,11 @@ function ClientForm({
   const { companies } = useData()
   const [d, setD] = useState(draft)
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [approved, setApproved] = useState<Record<ServiceKind, string>>(() => {
+    const a = draft.approved_hours ?? {}
+    return Object.fromEntries(SERVICE_KINDS.map((k) => [k, a[k] ? String(a[k]) : ''])) as Record<ServiceKind, string>
+  })
 
   return (
     <Modal title={draft.id ? `${draft.first_name} ${draft.last_name}` : t('clients.add')} onClose={onClose}>
@@ -116,8 +152,17 @@ function ClientForm({
         onSubmit={async (e) => {
           e.preventDefault()
           setBusy(true)
+          setError('')
+          const hours: Partial<Record<ServiceKind, number>> = {}
+          for (const k of SERVICE_KINDS) if (parseNum(approved[k]) > 0) hours[k] = parseNum(approved[k])
+          const out: Draft = { ...d, first_name: d.first_name.trim(), last_name: d.last_name.trim(), approved_hours: hours }
+          // Leave the field out when nothing was ever approved: then saving still works on a
+          // database that hasn't been updated with the approved_hours column yet.
+          if (!Object.keys(hours).length && !Object.keys(draft.approved_hours ?? {}).length) delete out.approved_hours
           try {
-            await onSave({ ...d, first_name: d.first_name.trim(), last_name: d.last_name.trim() })
+            await onSave(out)
+          } catch (err) {
+            setError(err instanceof SchemaOutdatedError ? t('app.schemaOutdated') : err instanceof Error ? err.message : String(err))
           } finally {
             setBusy(false)
           }
@@ -148,9 +193,26 @@ function ClientForm({
             <input type="date" value={d.auth_end ?? ''} onChange={(e) => setD({ ...d, auth_end: e.target.value || null })} />
           </Field>
         </div>
+        <fieldset className="approved-box">
+          <legend>{t('clients.approvedTitle')}</legend>
+          <p className="field-hint">{t('clients.approvedHint')}</p>
+          <div className="form-row">
+            {SERVICE_KINDS.map((k) => (
+              <Field key={k} label={t(`hours.${k}`)}>
+                <input
+                  inputMode="decimal"
+                  placeholder="0"
+                  value={approved[k]}
+                  onChange={(e) => setApproved({ ...approved, [k]: e.target.value })}
+                />
+              </Field>
+            ))}
+          </div>
+        </fieldset>
         <Field label={t('common.notes')}>
           <textarea rows={2} value={d.notes} onChange={(e) => setD({ ...d, notes: e.target.value })} />
         </Field>
+        {error && <p className="error" style={{ whiteSpace: 'pre-wrap' }}>{error}</p>}
         <label className="check">
           <input type="checkbox" checked={d.active} onChange={(e) => setD({ ...d, active: e.target.checked })} />
           {t('common.active')}

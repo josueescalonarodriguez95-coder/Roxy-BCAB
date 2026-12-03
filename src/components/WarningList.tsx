@@ -11,8 +11,8 @@ export function WarningList({ warnings }: { warnings: Warning[] }) {
       {warnings.map((w) => (
         <li key={w.id}>
           <button onClick={() => go(w.tab)}>
-            <Badge tone={w.level}>{t(`level.${w.level}`)}</Badge>
-            <span>{t(`w.${w.key}`, w.params)}</span>
+            <Badge tone={w.level === 'done' ? 'ok' : w.level}>{t(`level.${w.level}`)}</Badge>
+            <span>{t(`w.${w.key}`, w.params?.service ? { ...w.params, service: t(`hours.${w.params.service}` as 'hours.session') } : w.params)}</span>
           </button>
         </li>
       ))}

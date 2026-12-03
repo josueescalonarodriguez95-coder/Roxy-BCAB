@@ -45,6 +45,9 @@ create table if not exists clients (
   notes text not null default '',
   created_at timestamptz not null default now()
 );
+-- Hours approved per service in the client's authorization, e.g.
+-- {"session": 200, "assessment": 8, "parent_training": 12, "supervision": 20}.
+alter table clients add column if not exists approved_hours jsonb not null default '{}'::jsonb;
 
 create table if not exists hour_entries (
   id uuid primary key default gen_random_uuid(),
