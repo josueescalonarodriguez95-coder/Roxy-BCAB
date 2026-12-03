@@ -29,6 +29,19 @@ navegador. Sirve para probarla sin configurar nada.
 4. Authentication → Providers → Email habilitado. Si "Confirm email" está activo, al crear
    cuenta llega un correo de confirmación.
 
+## Códigos de seguridad por correo
+
+"¿Olvidaste tu contraseña?", "Cambiar contraseña" (Ajustes) y la confirmación de cuentas nuevas
+usan un código que Supabase manda al correo de la cuenta. En Supabase → Authentication → Emails
+(Email Templates), las plantillas deben incluir `{{ .Token }}` (el código):
+
+- **Reset Password** y **Confirm signup**: agregar `{{ .Token }}` (por defecto sólo traen el enlace).
+- **Reauthentication** ya lo trae.
+
+El correo integrado de Supabase sólo entrega a los miembros del equipo del proyecto y con un
+límite bajo por hora; para cuentas de otras personas hay que configurar un SMTP propio
+(Authentication → Emails → SMTP Settings), por ejemplo con Resend.
+
 ## Deploy en Vercel
 
 Vercel → Add New… → Project → importar este repositorio (Vercel detecta Vite solo) → agregar las

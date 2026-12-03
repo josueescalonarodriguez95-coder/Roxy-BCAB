@@ -355,6 +355,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 /* ── Login ──────────────────────────────────────────────────────────────────────── */
 .login-card { display: flex; flex-direction: column; gap: 14px; padding: 30px; max-width: 420px; border-radius: 28px; background: var(--glass-strong); animation: modal-in .6s var(--ease); }
 .login-card .logo { font-size: 26px; cursor: default; padding: 0; }
+.login-step { margin: 0; font-size: 18px; }
+.code-input { font-size: 24px; letter-spacing: .4em; text-align: center; font-variant-numeric: tabular-nums; }
 .dedication { font-style: italic; color: var(--accent-strong); margin: 0; }
 .banner { background: var(--notice-bg); color: var(--notice); padding: 10px 12px; border-radius: 12px; font-size: 14px; margin: 0; }
 

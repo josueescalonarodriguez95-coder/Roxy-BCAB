@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Field, PageHeader, num } from '../components/ui'
 import { useData } from '../data/DataContext'
 import { store } from '../data/store'
+import { authErrorText, MIN_PASSWORD } from './LoginScreen'
 import type { Credential, Lang } from '../data/types'
 import { useI18n } from '../i18n'
 
@@ -67,6 +68,8 @@ export function SettingsScreen() {
         </div>
       </form>
 
+      <ChangePassword email={user.email} />
+
       <section className="card narrow section">
         <h2>{t('settings.account')}</h2>
         <p className="muted">{user.email}</p>
@@ -75,5 +78,100 @@ export function SettingsScreen() {
         </button>
       </section>
     </>
+  )
+}
+
+/** Change password: a code goes to her email first, then she picks the new password. */
+function ChangePassword({ email }: { email: string }) {
+  const { t } = useI18n()
+  const [step, setStep] = useState<'idle' | 'code' | 'done'>('idle')
+  const [code, setCode] = useState('')
+  const [p1, setP1] = useState('')
+  const [p2, setP2] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const sendCode = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      await store.sendChangePasswordCode()
+      setStep('code')
+    } catch (err) {
+      setError(authErrorText(err, t))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="card narrow section">
+      <h2>{t('settings.security')}</h2>
+      {step === 'idle' && (
+        <>
+          <p className="muted">{t('settings.changePasswordHelp', { email })}</p>
+          <button className="btn" disabled={busy} onClick={sendCode}>
+            🔒 {t('settings.changePassword')}
+          </button>
+        </>
+      )}
+      {step === 'code' && (
+        <form
+          className="form"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (p1 !== p2) return setError(t('auth.passwordsDiffer'))
+            setBusy(true)
+            setError('')
+            try {
+              await store.updatePassword(p1, code.trim())
+              setStep('done')
+              setCode('')
+              setP1('')
+              setP2('')
+            } catch (err) {
+              setError(authErrorText(err, t))
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          <p className="banner">{t('auth.codeSent', { email })}</p>
+          <Field label={t('auth.code')} hint={t('auth.codeHint')}>
+            <input
+              className="code-input"
+              required
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6,10}"
+              maxLength={10}
+              placeholder="123456"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            />
+          </Field>
+          <Field label={t('auth.newPassword')} hint={t('auth.passwordHint', { n: MIN_PASSWORD })}>
+            <input type="password" required minLength={MIN_PASSWORD} autoComplete="new-password" value={p1} onChange={(e) => setP1(e.target.value)} />
+          </Field>
+          <Field label={t('auth.password2')}>
+            <input type="password" required minLength={MIN_PASSWORD} autoComplete="new-password" value={p2} onChange={(e) => setP2(e.target.value)} />
+          </Field>
+          <div className="form-actions">
+            <button type="button" className="btn link" disabled={busy} onClick={sendCode}>
+              {t('auth.resend')}
+            </button>
+            <span className="spacer" />
+            <button type="button" className="btn" onClick={() => setStep('idle')}>
+              {t('common.cancel')}
+            </button>
+            <button className="btn primary" disabled={busy}>
+              {t('auth.savePassword')}
+            </button>
+          </div>
+        </form>
+      )}
+      {step === 'done' && <p className="pop-log ok">✓ {t('settings.passwordChanged')}</p>}
+      {error && <p className="error">{error}</p>}
+    </section>
   )
 }
