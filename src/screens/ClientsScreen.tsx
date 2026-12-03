@@ -3,7 +3,7 @@ import { Badge, Empty, Field, Modal, PageHeader, num as parseNum } from '../comp
 import { useData } from '../data/DataContext'
 import { SERVICE_KINDS, type Client, type ServiceKind } from '../data/types'
 import { SchemaOutdatedError } from '../data/store'
-import { authorizationUsage } from '../lib/authorization'
+import { authorizationUsage, weekOf } from '../lib/authorization'
 import { useI18n } from '../i18n'
 import { daysBetween, rangeFor, today } from '../lib/dates'
 import { AUTH_WARNING_DAYS } from '../lib/warnings'
@@ -11,10 +11,11 @@ import { AUTH_WARNING_DAYS } from '../lib/warnings'
 type Draft = Omit<Client, 'id'> & { id?: string }
 
 export function ClientsScreen() {
-  const { t, num } = useI18n()
+  const { t, num, fmt } = useI18n()
   const { clients, companies, hour_entries, save, remove, clientName, companyName } = useData()
   const [draft, setDraft] = useState<Draft | null>(null)
   const month = rangeFor('month', today())
+  const week = weekOf(today())
 
   const blank = (): Draft => ({
     first_name: '',
@@ -69,12 +70,15 @@ export function ClientsScreen() {
                 </span>
                 {usage.length > 0 && (
                   <span className="auth-usage">
+                    <span className="auth-week">
+                      {t('clients.thisWeek', { range: `${fmt(week.start, { month: 'short', day: 'numeric' })} – ${fmt(week.end, { month: 'short', day: 'numeric' })}` })}
+                    </span>
                     {usage.map((u) => (
                       <span key={u.kind} className={`auth-row ${u.met ? 'met' : ''}`}>
                         <span className="row-between">
                           <span className="auth-name">{t(`hours.${u.kind}`)}</span>
                           <span className="auth-nums">
-                            {num(u.used)} / {num(u.approved)} h
+                            {num(u.used)} / {num(u.approved)} h {t('clients.perWeek')}
                           </span>
                         </span>
                         <span className="meter" aria-hidden="true">

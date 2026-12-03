@@ -1,7 +1,7 @@
 import type { Client, Company, HourEntry, Payment, Profile, Supervisee, SuperviseeMonth, SupervisionSession } from '../data/types'
 import { addDays, daysBetween, rangeFor, today } from './dates'
 import { paymentRemaining } from './earnings'
-import { authorizationUsage } from './authorization'
+import { authorizationUsage, overApprovedWeeks } from './authorization'
 import { monthKey, monthReport, nextSession, shiftMonth } from './supervision'
 
 /** 'done' is good news: an authorization goal was reached. */
@@ -99,12 +99,24 @@ export function computeWarnings(input: {
     }
   }
 
-  // Approved hours per service: celebrate a goal reached, warn when more is planned than approved.
+  // Approved hours are per week: celebrate this week's goal, warn about any week (this one or
+  // the next ones) with more hours done + scheduled than approved.
   for (const c of clients.filter((x) => x.active)) {
-    for (const u of authorizationUsage(c, hours, now)) {
-      const params = { name: clientName(c), service: u.kind, h: u.met ? u.approved : u.over }
-      if (u.over > 0) out.push({ id: `auth-over-${c.id}-${u.kind}`, level: 'attention', key: 'authOver', params, tab: 'clients' })
-      else if (u.met) out.push({ id: `auth-met-${c.id}-${u.kind}`, level: 'done', key: 'authGoalMet', params, tab: 'clients' })
+    const running = (!c.auth_start || c.auth_start <= now) && (!c.auth_end || now <= c.auth_end)
+    if (running) {
+      for (const u of authorizationUsage(c, hours, now)) {
+        if (u.met && u.over === 0)
+          out.push({ id: `auth-met-${c.id}-${u.kind}`, level: 'done', key: 'authGoalMet', params: { name: clientName(c), service: u.kind, h: u.approved }, tab: 'clients' })
+      }
+    }
+    for (const w of overApprovedWeeks(c, hours, now)) {
+      out.push({
+        id: `auth-over-${c.id}-${w.kind}-${w.week}`,
+        level: 'attention',
+        key: 'authOver',
+        params: { name: clientName(c), service: w.kind, h: w.over, date: w.week },
+        tab: 'clients',
+      })
     }
   }
 

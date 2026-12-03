@@ -103,12 +103,14 @@ export const en = {
   'clients.authEnded': 'Auth ended',
   'clients.authNone': 'No authorization dates',
   'clients.hoursMonth': '{h} h this month',
-  'clients.approvedTitle': 'Approved hours per service',
-  'clients.approvedHint': 'What insurance approved for the authorization period (between the dates above). Leave blank what doesn’t apply.',
+  'clients.approvedTitle': 'Approved hours per week',
+  'clients.approvedHint': 'What insurance approved per week for each service (Sunday–Saturday, within the authorization dates). Leave blank what doesn’t apply.',
+  'clients.thisWeek': 'This week ({range})',
+  'clients.perWeek': 'a week',
   'clients.goalMet': 'Goal met',
   'clients.hoursLeft': '{h} h left',
   'clients.scheduled': '{h} h scheduled',
-  'clients.overApproved': '+{h} h over approved',
+  'clients.overApproved': '+{h} h over this week’s approval',
   'clients.needCompany': 'Add a company first.',
 
   // Hours
@@ -195,8 +197,8 @@ export const en = {
   'w.authExpiring': '{name}: authorization ends in {days} days — start the reassessment soon',
   'w.authMissing': '{name}: authorization dates missing',
   'w.paymentOverdue': '{company}: {amount} still unpaid (pay date {date})',
-  'w.authGoalMet': '{name}: all {h} approved hours of {service} are done 🎉',
-  'w.authOver': '{name}: {service} has {h} h more than approved (done + scheduled)',
+  'w.authGoalMet': '{name}: this week’s {h} h of {service} are done 🎉',
+  'w.authOver': '{name}: the week of {date} has {h} h of {service} over the approval',
   'w.companyNoRates': '{company}: hourly rate missing — earnings cannot be calculated',
 
   // Settings

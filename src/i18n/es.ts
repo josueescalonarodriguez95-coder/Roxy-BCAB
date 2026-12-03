@@ -105,12 +105,14 @@ export const es: Record<MessageKey, string> = {
   'clients.authEnded': 'Autorización vencida',
   'clients.authNone': 'Sin fechas de autorización',
   'clients.hoursMonth': '{h} h este mes',
-  'clients.approvedTitle': 'Horas aprobadas por servicio',
-  'clients.approvedHint': 'Lo que aprobó el seguro para el periodo de la autorización (entre las fechas de arriba). Deja en blanco lo que no aplique.',
+  'clients.approvedTitle': 'Horas aprobadas por semana',
+  'clients.approvedHint': 'Lo que aprobó el seguro por semana para cada servicio (semana de domingo a sábado, dentro de las fechas de la autorización). Deja en blanco lo que no aplique.',
+  'clients.thisWeek': 'Esta semana ({range})',
+  'clients.perWeek': 'por semana',
   'clients.goalMet': 'Meta cumplida',
   'clients.hoursLeft': 'faltan {h} h',
   'clients.scheduled': '{h} h agendadas',
-  'clients.overApproved': '+{h} h sobre lo aprobado',
+  'clients.overApproved': '+{h} h sobre lo aprobado esta semana',
   'clients.needCompany': 'Primero agrega una empresa.',
 
   // Hours
@@ -197,8 +199,8 @@ export const es: Record<MessageKey, string> = {
   'w.authExpiring': '{name}: la autorización vence en {days} días — empieza la reevaluación pronto',
   'w.authMissing': '{name}: faltan las fechas de autorización',
   'w.paymentOverdue': '{company}: faltan {amount} por pagar (fecha de pago {date})',
-  'w.authGoalMet': '{name}: se cumplieron las {h} h aprobadas de {service} 🎉',
-  'w.authOver': '{name}: {service} tiene {h} h más de las aprobadas (entre hechas y agendadas)',
+  'w.authGoalMet': '{name}: se cumplieron las {h} h de {service} de esta semana 🎉',
+  'w.authOver': '{name}: la semana del {date} tiene {h} h de {service} sobre lo aprobado',
   'w.companyNoRates': '{company}: falta la tarifa por hora — no se pueden calcular las ganancias',
 
   // Settings

@@ -1,19 +1,34 @@
 import { SERVICE_KINDS, type Client, type HourEntry, type HourKind, type ISODate, type ServiceKind } from '../data/types'
+import { startOfWeek } from './calendar'
+import { addDays } from './dates'
 
-/** How one approved service of a client's authorization is going. */
+/**
+ * Approved hours are per WEEK (Sunday–Saturday, like the calendar): insurance approves, e.g.,
+ * 20 h of sessions a week for the authorization period.
+ */
+
+/** How one approved service is going in a given week. */
 export interface ServiceUsage {
   kind: ServiceKind
+  /** Approved hours per week. */
   approved: number
-  /** Hours already done (dates up to today). */
+  /** Hours already done this week (dates up to today). */
   used: number
-  /** Hours on the calendar for later dates, still inside the authorization. */
+  /** Hours on the calendar for the rest of this week. */
   scheduled: number
   remaining: number
-  /** 0–100 of the approved hours already done. */
+  /** 0–100 of the week's approved hours already done. */
   pct: number
-  /** The approved hours have all been done. */
+  /** This week's approved hours have all been done. */
   met: boolean
-  /** Done + scheduled go past what was approved. */
+  /** Done + scheduled this week go past what was approved. */
+  over: number
+}
+
+export interface WeekOver {
+  kind: ServiceKind
+  /** Sunday that starts the week. */
+  week: ISODate
   over: number
 }
 
@@ -25,20 +40,36 @@ function serviceOf(kind: HourKind): ServiceKind | null {
   return (SERVICE_KINDS as HourKind[]).includes(kind) ? (kind as ServiceKind) : null
 }
 
-/**
- * Hours used of each service the client has approved, inside the authorization dates
- * (auth_start – auth_end; an open end counts everything on that side).
- */
-export function authorizationUsage(client: Client, hours: HourEntry[], asOf: ISODate): ServiceUsage[] {
-  const approved = client.approved_hours ?? {}
-  const inAuth = (d: ISODate) => (!client.auth_start || d >= client.auth_start) && (!client.auth_end || d <= client.auth_end)
-  const rows = hours.filter((h) => h.client_id === client.id && inAuth(h.date))
+function inAuth(client: Client, d: ISODate): boolean {
+  return (!client.auth_start || d >= client.auth_start) && (!client.auth_end || d <= client.auth_end)
+}
 
-  return SERVICE_KINDS.filter((k) => (approved[k] ?? 0) > 0).map((kind) => {
-    const mine = rows.filter((h) => serviceOf(h.kind) === kind)
-    const used = round2(mine.filter((h) => h.date <= asOf).reduce((s, h) => s + h.hours, 0))
-    const scheduled = round2(mine.filter((h) => h.date > asOf).reduce((s, h) => s + h.hours, 0))
-    const total = approved[kind]!
+function approvedOf(client: Client) {
+  const approved = client.approved_hours ?? {}
+  return SERVICE_KINDS.filter((k) => (approved[k] ?? 0) > 0).map((k) => ({ kind: k, hours: approved[k]! }))
+}
+
+/** Hours of one service for the client in [start, end], only inside the authorization dates. */
+function sum(client: Client, hours: HourEntry[], kind: ServiceKind, start: ISODate, end: ISODate): number {
+  return round2(
+    hours
+      .filter((h) => h.client_id === client.id && serviceOf(h.kind) === kind && h.date >= start && h.date <= end && inAuth(client, h.date))
+      .reduce((s, h) => s + h.hours, 0),
+  )
+}
+
+/** The week (Sunday–Saturday) that contains `asOf`. */
+export function weekOf(asOf: ISODate): { start: ISODate; end: ISODate } {
+  const start = startOfWeek(asOf)
+  return { start, end: addDays(start, 6) }
+}
+
+/** This week's progress for each service the client has approved hours for. */
+export function authorizationUsage(client: Client, hours: HourEntry[], asOf: ISODate): ServiceUsage[] {
+  const { start, end } = weekOf(asOf)
+  return approvedOf(client).map(({ kind, hours: total }) => {
+    const used = sum(client, hours, kind, start, asOf)
+    const scheduled = asOf < end ? sum(client, hours, kind, addDays(asOf, 1), end) : 0
     return {
       kind,
       approved: total,
@@ -50,4 +81,22 @@ export function authorizationUsage(client: Client, hours: HourEntry[], asOf: ISO
       over: Math.max(0, round2(used + scheduled - total)),
     }
   })
+}
+
+/**
+ * Weeks (this one and the next `weeksAhead`) where done + scheduled hours of a service go past the
+ * weekly approval, so she can fix the calendar before it happens.
+ */
+export function overApprovedWeeks(client: Client, hours: HourEntry[], asOf: ISODate, weeksAhead = 8): WeekOver[] {
+  const out: WeekOver[] = []
+  const first = startOfWeek(asOf)
+  for (let w = 0; w <= weeksAhead; w++) {
+    const start = addDays(first, w * 7)
+    if (client.auth_end && start > client.auth_end) break
+    for (const { kind, hours: total } of approvedOf(client)) {
+      const over = round2(sum(client, hours, kind, start, addDays(start, 6)) - total)
+      if (over > 0) out.push({ kind, week: start, over })
+    }
+  }
+  return out
 }
