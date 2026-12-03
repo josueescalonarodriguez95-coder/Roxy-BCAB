@@ -14,7 +14,7 @@ import { CompaniesScreen } from './screens/CompaniesScreen'
 import { DashboardScreen } from './screens/DashboardScreen'
 import { EarningsScreen } from './screens/EarningsScreen'
 import { HoursScreen } from './screens/HoursScreen'
-import { LoginScreen, NewPasswordScreen } from './screens/LoginScreen'
+import { LoginScreen } from './screens/LoginScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { SupervisionScreen } from './screens/SupervisionScreen'
 import { TodoScreen } from './screens/TodoScreen'
@@ -24,9 +24,6 @@ export default function App() {
   const { t } = useI18n()
   // undefined = still checking the session.
   const [user, setUser] = useState<User | null | undefined>(undefined)
-  // After a reset code / reset link she must choose a new password before using the app.
-  const [recovering, setRecovering] = useState(() => store.recovering)
-  useEffect(() => store.onRecoveringChange(setRecovering), [])
 
   useEffect(() => {
     store.currentUser().then(setUser)
@@ -37,7 +34,6 @@ export default function App() {
 
   if (user === undefined) return <div className="center-screen muted">{t('app.loading')}</div>
   if (!user) return <LoginScreen />
-  if (recovering) return <NewPasswordScreen />
   return (
     <DataProvider key={user.id} user={user}>
       <Shell />

@@ -20,24 +20,8 @@ export interface Store {
   signIn(email: string, password: string): Promise<void>
   signUp(email: string, password: string): Promise<{ needsConfirmation: boolean }>
   signOut(): Promise<void>
-
-  // Security codes always go to the account's email.
-  /** Sends a code (and link) to confirm a new account again. */
-  resendSignupCode(email: string): Promise<void>
-  /** Confirms a new account with the code from the email; signs her in. */
-  verifySignupCode(email: string, code: string): Promise<void>
-  /** "Forgot password": sends a code (and link) to the email. */
-  sendPasswordResetCode(email: string): Promise<void>
-  /** Checks the reset code; signs her in in "choose a new password" mode. */
-  verifyPasswordResetCode(email: string, code: string): Promise<void>
-  /** "Change password" while signed in: sends a confirmation code to her email. */
-  sendChangePasswordCode(): Promise<void>
-  /** Sets a new password. `code` is the one from sendChangePasswordCode (not needed right after a reset). */
-  updatePassword(password: string, code?: string): Promise<void>
-  /** True while she must choose a new password (after a reset code or reset link). */
-  readonly recovering: boolean
-  setRecovering(on: boolean): void
-  onRecoveringChange(cb: (on: boolean) => void): () => void
+  /** Checks the current password, then saves the new one. */
+  changePassword(email: string, current: string, next: string): Promise<void>
   getProfile(user: User): Promise<Profile | null>
   saveProfile(profile: Profile): Promise<Profile>
   list<T extends TableName>(table: T): Promise<Tables[T][]>
@@ -76,46 +60,13 @@ function normalize<R>(row: Record<string, unknown>): R {
   return out as R
 }
 
-/** "Choose a new password" mode, shared by both stores; survives a reload of the page. */
-class RecoveryState {
-  private listeners = new Set<(on: boolean) => void>()
-  get recovering(): boolean {
-    try {
-      return sessionStorage.getItem('abadesk:recovering') === '1'
-    } catch {
-      return false
-    }
-  }
-  setRecovering(on: boolean) {
-    try {
-      if (on) sessionStorage.setItem('abadesk:recovering', '1')
-      else sessionStorage.removeItem('abadesk:recovering')
-    } catch {
-      // ignore
-    }
-    this.listeners.forEach((cb) => cb(on))
-  }
-  onRecoveringChange(cb: (on: boolean) => void) {
-    this.listeners.add(cb)
-    return () => {
-      this.listeners.delete(cb)
-    }
-  }
-}
-
 class SupabaseStore implements Store {
   readonly demo = false
   readonly host: string
   private sb: SupabaseClient
 
-  private recovery = new RecoveryState()
-
   constructor(url: string, key: string) {
     this.sb = createClient(url, key)
-    // Opening the reset link from the email also lands in "choose a new password".
-    this.sb.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') this.recovery.setRecovering(true)
-    })
     this.host = url.replace(/^https?:\/\//, '').replace(/\/.*$/, '')
   }
 
@@ -144,56 +95,16 @@ class SupabaseStore implements Store {
     return { needsConfirmation: !data.session }
   }
 
+  async changePassword(email: string, current: string, next: string) {
+    // Signing in again with the current password proves it is her.
+    const check = await this.sb.auth.signInWithPassword({ email, password: current })
+    if (check.error) throw toError(check.error)
+    const { error } = await this.sb.auth.updateUser({ password: next })
+    if (error) throw toError(error)
+  }
+
   async signOut() {
-    this.recovery.setRecovering(false)
     await this.sb.auth.signOut()
-  }
-
-  get recovering() {
-    return this.recovery.recovering
-  }
-  setRecovering(on: boolean) {
-    this.recovery.setRecovering(on)
-  }
-  onRecoveringChange(cb: (on: boolean) => void) {
-    return this.recovery.onRecoveringChange(cb)
-  }
-
-  async resendSignupCode(email: string) {
-    const { error } = await this.sb.auth.resend({ type: 'signup', email })
-    if (error) throw toError(error)
-  }
-
-  async verifySignupCode(email: string, code: string) {
-    const { error } = await this.sb.auth.verifyOtp({ email, token: code, type: 'signup' })
-    if (error) throw toError(error)
-  }
-
-  async sendPasswordResetCode(email: string) {
-    const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
-    if (error) throw toError(error)
-  }
-
-  async verifyPasswordResetCode(email: string, code: string) {
-    // Set first: signing in fires the auth listener, and the app must already know to ask
-    // for the new password instead of opening the dashboard.
-    this.recovery.setRecovering(true)
-    const { error } = await this.sb.auth.verifyOtp({ email, token: code, type: 'recovery' })
-    if (error) {
-      this.recovery.setRecovering(false)
-      throw toError(error)
-    }
-  }
-
-  async sendChangePasswordCode() {
-    const { error } = await this.sb.auth.reauthenticate()
-    if (error) throw toError(error)
-  }
-
-  async updatePassword(password: string, code?: string) {
-    const { error } = await this.sb.auth.updateUser(code ? { password, nonce: code } : { password })
-    if (error) throw toError(error)
-    this.recovery.setRecovering(false)
   }
 
   async getProfile(user: User) {
@@ -302,40 +213,11 @@ class LocalStore implements Store {
     return { needsConfirmation: false }
   }
 
-  async signOut() {
-    this.recovery.setRecovering(false)
-    this.setSignedIn(false)
-  }
+  // Demo mode has no real accounts: any current password is accepted.
+  async changePassword() {}
 
-  // Demo mode has no email: any 6-digit code is accepted so the screens can be tried out.
-  private recovery = new RecoveryState()
-  get recovering() {
-    return this.recovery.recovering
-  }
-  setRecovering(on: boolean) {
-    this.recovery.setRecovering(on)
-  }
-  onRecoveringChange(cb: (on: boolean) => void) {
-    return this.recovery.onRecoveringChange(cb)
-  }
-  private checkCode(code: string) {
-    if (!/^\d{6}$/.test(code.trim())) throw new Error('Código inválido / Invalid code')
-  }
-  async resendSignupCode() {}
-  async verifySignupCode(_email: string, code: string) {
-    this.checkCode(code)
-    this.setSignedIn(true)
-  }
-  async sendPasswordResetCode() {}
-  async verifyPasswordResetCode(_email: string, code: string) {
-    this.checkCode(code)
-    this.recovery.setRecovering(true)
-    this.setSignedIn(true)
-  }
-  async sendChangePasswordCode() {}
-  async updatePassword(_password: string, code?: string) {
-    if (code !== undefined) this.checkCode(code)
-    this.recovery.setRecovering(false)
+  async signOut() {
+    this.setSignedIn(false)
   }
 
   async getProfile() {
